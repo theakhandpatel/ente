@@ -126,9 +126,16 @@ func (repo *FamilyRepository) AcceptInvite(ctx context.Context, adminID int64, m
 		return stacktrace.Propagate(err, "")
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `UPDATE families SET status = $1 WHERE token = $2`, ente.ACCEPTED, token)
+	inviteResult, err := tx.ExecContext(ctx, `UPDATE families SET status = $1 WHERE token = $2 AND status = $3`, ente.ACCEPTED, token, ente.INVITED)
 	if err != nil {
 		return stacktrace.Propagate(err, "")
+	}
+	inviteAffected, err := inviteResult.RowsAffected()
+	if err != nil {
+		return stacktrace.Propagate(err, "")
+	}
+	if inviteAffected != 1 {
+		return stacktrace.Propagate(ente.ErrInvalidPassword, "invite is no longer pending")
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE users SET family_admin_id = $1 WHERE user_id = $2 and family_admin_id is  null`, adminID, memberID)
 	if err != nil {
